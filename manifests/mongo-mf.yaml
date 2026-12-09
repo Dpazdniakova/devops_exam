@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+spec:
+  serviceName: mongo-svc # headless service that allows per pod dns resolution
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo-pod   # selector must match the labels in the pod template
+  template:
+    metadata:
+      labels:
+        app: mongo-pod
+    spec:
+      # Run on the worker that holds the data.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: mongo-data
+                    operator: In
+                    values: ["true"] # that worker has the same label
+      # Runs to completion before the mongo container starts.
+      initContainers:
+      - name: fix-permissions
+        image: mongo:7.0.35
+        # Give the data folder to user 1000, whoever created it.
+        command: ["chown", "-R", "1000:1000", "/data/db"]
+        securityContext:
+          runAsUser: 0
+        volumeMounts:
+        - mountPath: /data/db  # where mongo looks for dbs, the name of the dir that pv persists from the container ( will end up in the local data folder)
+          name: mongo-volume
+      containers:
+      - image: mongo:7.0.35
+        name: mongo
+        # Run as the owner of the data folder on your codespace (see below).
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+        env:  # for the db mongo will create 
+        - name: MONGO_INITDB_ROOT_USERNAME
+          value: "admin"
+        - name: MONGO_INITDB_ROOT_PASSWORD
+          value: "secret"
+        ports:
+        - containerPort: 27017 # doesnt do anything just docs
+        # Ready when the server accepts connections on the pod's address.
+        readinessProbe:
+          tcpSocket:
+            port: 27017
+          periodSeconds: 5 # ever five secs check if theres a successful tcp connection 
+        volumeMounts:
+        - mountPath: /data/db
+          name: mongo-volume
+      volumes:
+      - name: mongo-volume
+        persistentVolumeClaim:
+          claimName: mongo-pvc # must match the real pvc name in the manifest
