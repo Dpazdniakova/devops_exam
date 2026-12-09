@@ -59,3 +59,17 @@ spec:
       - name: mongo-volume
         persistentVolumeClaim:
           claimName: mongo-pvc # must match the real pvc name in the manifest
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo-svc
+spec:
+  clusterIP: None
+  selector:
+    app: mongo-pod
+  ports:
+    - name: mongodb
+      port: 27017
+      targetPort: 27017
+      protocol: TCP
