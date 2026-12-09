@@ -16,8 +16,7 @@ spec:
         - name: api
           image: doconnor/rust-api:1.0-amd64
           ports:
-            - name: http
-              containerPort: 9000
+            - containerPort: 9000
               protocol: TCP
           env:
             - name: MONGODB_URI
@@ -37,6 +36,6 @@ spec:
   ports:
     - port: 9000 # listening on this port as a service
       protocol: TCP  
-      targetPort: 8081 # pod to forward to 
+      targetPort: 9000
   selector:
     app: api
