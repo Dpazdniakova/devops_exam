@@ -1,20 +1,42 @@
 apiVersion: apps/v1
-kind: ReplicaSet
+kind: Deployment
 metadata:
-  name: api-replica
+  name: api
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: httpd
+      app: api
   template:
     metadata:
-      name: httpd-pod
       labels:
-        app: httpd
+        app: api
     spec:
       containers:
-      - name: httpd-pod
-        image: doconnor/rust-api:1.0-amd64
-        ports:
-          - containerPort: 9000
+        - name: api
+          image: doconnor/rust-api:1.0-amd64
+          ports:
+            - name: http
+              containerPort: 9000
+              protocol: TCP
+          env:
+            - name: MONGODB_URI
+              value: "mongodb://admin:secret@mongo-svc:27017/"
+            - name: REDIS_URI
+              value: "redis://redis-svc"
+            - name: ENABLE_WRITING_HANDLERS
+              value: "false"
+            - name: RUST_LOG
+              value: "debug"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-svc
+spec:
+  ports:
+    - port: 9000 # listening on this port as a service
+      protocol: TCP  
+      targetPort: 8081 # pod to forward to 
+  selector:
+    app: api
